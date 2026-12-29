@@ -1,6 +1,7 @@
 package io.github.rakleed.commentanchors;
 
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.Application;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
@@ -20,6 +21,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent;
 import com.intellij.openapi.fileEditor.FileEditorManagerListener;
 import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ProjectFileIndex;
@@ -36,12 +38,14 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Future;
 
 public final class AnchorService implements Disposable {
     private static final long MAX_FILE_SIZE = 16L * 1024 * 1024;
     record FileAnchors(VirtualFile file, List<AnchorParser.Anchor> anchors) {}
     private record Rendered(long modificationStamp, int settingsRevision, List<AnchorParser.Anchor> anchors,
                             List<RangeHighlighter> highlighters) {}
+    private record EditorSnapshot(Editor editor, VirtualFile file, long modificationStamp) {}
 
     private final Project project;
     private final Timer refreshTimer;
@@ -51,8 +55,10 @@ public final class AnchorService implements Disposable {
     private volatile ProgressIndicator scanIndicator;
     private volatile int scanGeneration;
     private int settingsRevision;
+    private int refreshGeneration;
+    private Future<?> refreshTask;
     private boolean started;
-    private boolean disposed;
+    private volatile boolean disposed;
 
     public AnchorService(Project project) {
         this.project = project;
@@ -110,30 +116,75 @@ public final class AnchorService implements Disposable {
 
     private void refreshOpenEditors() {
         if (disposed || project.isDisposed()) return;
-        AnchorParser parser = AnchorSettings.get(project).parser();
-        boolean highlighting = AnchorSettings.get(project).getState().highlighting;
+        int generation = ++refreshGeneration;
+        if (refreshTask != null) refreshTask.cancel(true);
+        int revision = settingsRevision;
+        AnchorSettings settings = AnchorSettings.get(project);
+        AnchorParser parser = settings.parser();
+        boolean highlighting = settings.getState().highlighting;
         Map<Document, List<AnchorParser.Anchor>> parsedDocuments = new IdentityHashMap<>();
+        Map<Document, CharSequence> pendingDocuments = new IdentityHashMap<>();
+        List<EditorSnapshot> snapshots = new ArrayList<>();
         FileDocumentManager documents = FileDocumentManager.getInstance();
-        FileEditorManager editors = FileEditorManager.getInstance(project);
-        Editor selected = editors.getSelectedTextEditor();
-        FileAnchors current = null;
         for (Editor editor : EditorFactory.getInstance().getAllEditors()) {
             if (!owns(editor)) continue;
-            VirtualFile file = documents.getFile(editor.getDocument());
+            Document document = editor.getDocument();
+            VirtualFile file = documents.getFile(document);
             if (file == null || !scannable(file)) {
                 clearHighlights(editor);
                 continue;
             }
-            long modificationStamp = editor.getDocument().getModificationStamp();
+            long modificationStamp = document.getModificationStamp();
+            snapshots.add(new EditorSnapshot(editor, file, modificationStamp));
             Rendered previous = rendered.get(editor);
-            List<AnchorParser.Anchor> anchors;
             if (previous != null && previous.modificationStamp() == modificationStamp
-                    && previous.settingsRevision() == settingsRevision) {
-                anchors = previous.anchors();
+                    && previous.settingsRevision() == revision) {
+                parsedDocuments.put(document, previous.anchors());
             } else {
+                pendingDocuments.computeIfAbsent(document, Document::getImmutableCharSequence);
+            }
+        }
+        pendingDocuments.keySet().removeAll(parsedDocuments.keySet());
+        if (pendingDocuments.isEmpty()) {
+            applyRefresh(generation, revision, highlighting, snapshots, parsedDocuments);
+            return;
+        }
+
+        // The text snapshots are immutable. Parse without holding the IDE's read lock or blocking the EDT.
+        Application application = ApplicationManager.getApplication();
+        refreshTask = application.executeOnPooledThread(() -> {
+            for (Map.Entry<Document, CharSequence> document : pendingDocuments.entrySet()) {
+                if (Thread.currentThread().isInterrupted()) return;
+                parsedDocuments.put(document.getKey(), parser.parse(document.getValue()));
+            }
+            if (Thread.currentThread().isInterrupted()) return;
+            application.invokeLater(() -> applyRefresh(generation, revision, highlighting, snapshots, parsedDocuments),
+                    ignored -> disposed || project.isDisposed());
+        });
+    }
+
+    private void applyRefresh(int generation, int revision, boolean highlighting, List<EditorSnapshot> snapshots,
+                              Map<Document, List<AnchorParser.Anchor>> parsedDocuments) {
+        if (disposed || project.isDisposed() || generation != refreshGeneration || revision != settingsRevision) return;
+        refreshTask = null;
+        for (EditorSnapshot snapshot : snapshots) {
+            if (owns(snapshot.editor()) && snapshot.editor().getDocument().getModificationStamp() != snapshot.modificationStamp()) {
+                scheduleRefresh();
+                return;
+            }
+        }
+
+        Editor selected = FileEditorManager.getInstance(project).getSelectedTextEditor();
+        FileAnchors current = null;
+        for (EditorSnapshot snapshot : snapshots) {
+            Editor editor = snapshot.editor();
+            VirtualFile file = snapshot.file();
+            if (!owns(editor) || !scannable(file)) continue;
+            List<AnchorParser.Anchor> anchors = parsedDocuments.get(editor.getDocument());
+            Rendered previous = rendered.get(editor);
+            if (previous == null || previous.modificationStamp() != snapshot.modificationStamp()
+                    || previous.settingsRevision() != revision) {
                 clearHighlights(editor);
-                anchors = parsedDocuments.computeIfAbsent(editor.getDocument(),
-                        document -> parser.parse(document.getImmutableCharSequence()));
                 List<RangeHighlighter> added = new ArrayList<>();
                 if (highlighting) for (AnchorParser.Anchor anchor : anchors) {
                     TextAttributes attributes = new TextAttributes(AnchorColors.forTag(anchor.tag()), null, null,
@@ -141,7 +192,7 @@ public final class AnchorService implements Disposable {
                     added.add(editor.getMarkupModel().addRangeHighlighter(anchor.startOffset(), anchor.endOffset(),
                             HighlighterLayer.ADDITIONAL_SYNTAX, attributes, HighlighterTargetArea.EXACT_RANGE));
                 }
-                rendered.put(editor, new Rendered(modificationStamp, settingsRevision, anchors, added));
+                rendered.put(editor, new Rendered(snapshot.modificationStamp(), revision, anchors, added));
             }
             FileAnchors fileAnchors = new FileAnchors(file, anchors);
             if (editor == selected) current = fileAnchors;
@@ -197,16 +248,17 @@ public final class AnchorService implements Disposable {
             @Override public void run(@NotNull ProgressIndicator indicator) {
                 if (generation != scanGeneration) return;
                 scanIndicator = indicator;
-                List<VirtualFile> files = ReadAction.computeBlocking(() -> {
+                List<VirtualFile> files = ReadAction.nonBlocking(() -> {
                     ArrayList<VirtualFile> collected = new ArrayList<>();
                     ProjectFileIndex.getInstance(project).iterateContent(file -> {
+                        ProgressManager.checkCanceled();
                         indicator.checkCanceled();
                         if (generation != scanGeneration) return false;
                         if (scannable(file)) collected.add(file);
                         return true;
                     });
                     return collected;
-                });
+                }).expireWith(AnchorService.this).executeSynchronously();
                 indicator.setIndeterminate(false);
                 for (int i = 0; i < files.size(); i++) {
                     indicator.checkCanceled();
@@ -250,6 +302,8 @@ public final class AnchorService implements Disposable {
     @Override public void dispose() {
         disposed = true;
         scanGeneration++;
+        refreshGeneration++;
+        if (refreshTask != null) refreshTask.cancel(true);
         refreshTimer.stop();
         if (scanIndicator != null) scanIndicator.cancel();
         for (Editor editor : List.copyOf(rendered.keySet())) clearHighlights(editor);

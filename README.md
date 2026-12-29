@@ -25,9 +25,29 @@ the IDE's personal workspace.
 
 ## Build
 
-Target IntelliJ Platform 2026.3 or newer. With a compatible JDK, run
-`./gradlew check buildPlugin`. To compile against an installed IDE, pass
-`-PlocalIdePath=/path/to/IDE.app`.
+The plugin supports IntelliJ Platform 2026.3 and newer. Its minimum compatible
+build is `263`, with no upper compatibility bound. Future IDE versions remain
+eligible for installation, but binary compatibility should be checked with the
+JetBrains Plugin Verifier.
+
+Use JDK 25 to build the plugin:
+
+```sh
+./gradlew check buildPlugin
+```
+
+To compile against an installed IDE, pass `-PlocalIdePath=/path/to/IDE.app`.
+The following command verifies the configuration, plugin structure, and binary
+compatibility against the installed IDE:
+
+```sh
+./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin \
+  -PlocalIdePath=/Applications/WebStorm.app
+```
+
+By default, the verifier selects the IDEs recommended by JetBrains. To verify
+against a specific IDE independently of the compilation target, pass
+`-PverificationIdePath=/path/to/IDE.app`.
 
 Alternatively, build against a local installation without downloading Gradle:
 
@@ -41,4 +61,4 @@ Both builds produce a ZIP under `build/distributions/`. Install via
 The focused parser checks cover comment markers, case matching, newline formats,
 and source offsets.
 The Gradle test suite additionally runs an IntelliJ Platform fixture to verify
-editor highlighting, the section tree, and filtering.
+editor highlighting, refresh after editing, the section tree, and filtering.

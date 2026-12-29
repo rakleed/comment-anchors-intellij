@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>io.github.rakleed.commentanchors</id>
     <name>Comment Anchors</name>
-    <version>0.1.6</version>
+    <version>0.1.7</version>
     <vendor>rakleed</vendor>
     <description><![CDATA[<p>Comment Anchors helps you find, organize, and revisit important comments in your projects. Highlight customizable tags such as TODO, FIXME, NOTE, and SECTION, then jump directly to them from a dedicated tool window.</p>
     <p>Browse anchors in the current file or across the project, filter by tag, description, or file name, and organize related anchors into nested sections.</p>]]></description>
