@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>io.github.rakleed.commentanchors</id>
+    <name>Comment Anchors</name>
+    <version>0.1.6</version>
+    <vendor>rakleed</vendor>
+    <description><![CDATA[<p>Comment Anchors helps you find, organize, and revisit important comments in your projects. Highlight customizable tags such as TODO, FIXME, NOTE, and SECTION, then jump directly to them from a dedicated tool window.</p>
+    <p>Browse anchors in the current file or across the project, filter by tag, description, or file name, and organize related anchors into nested sections.</p>]]></description>
+    <idea-version since-build="263"/>
+    <depends>com.intellij.modules.platform</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <projectService serviceImplementation="io.github.rakleed.commentanchors.AnchorSettings"/>
+        <projectService serviceImplementation="io.github.rakleed.commentanchors.AnchorService"/>
+        <postStartupActivity implementation="io.github.rakleed.commentanchors.AnchorStartup"/>
+        <projectConfigurable id="commentanchors.settings" displayName="Comment Anchors" parentId="tools" instance="io.github.rakleed.commentanchors.AnchorConfigurable"/>
+        <toolWindow id="Comment Anchors" anchor="right" icon="/icons/anchors.svg" factoryClass="io.github.rakleed.commentanchors.AnchorToolWindowFactory"/>
+    </extensions>
+</idea-plugin>
