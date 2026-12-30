@@ -25,28 +25,29 @@ the IDE's personal workspace.
 
 ## Build
 
-The plugin supports IntelliJ Platform 2026.3 and newer. Its minimum compatible
-build is `263`, with no upper compatibility bound. Future IDE versions remain
+The plugin supports IntelliJ Platform 2026.1 and newer. Its minimum compatible
+build is `261`, with no upper compatibility bound. Future IDE versions remain
 eligible for installation, but binary compatibility should be checked with the
 JetBrains Plugin Verifier.
 
-Use JDK 25 to build the plugin:
+Use JDK 21 to build the plugin:
 
 ```sh
 ./gradlew check buildPlugin
 ```
 
-To compile against an installed IDE, pass `-PlocalIdePath=/path/to/IDE.app`.
-The following command verifies the configuration, plugin structure, and binary
-compatibility against the installed IDE:
+To compile against a local installation of the target platform, pass
+`-PlocalIdePath=/path/to/IDE-2026.1.app`. Verify the configuration, plugin
+structure, and binary compatibility against the development platform and
+recommended IDEs:
 
 ```sh
-./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin \
-  -PlocalIdePath=/Applications/WebStorm.app
+./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin
 ```
 
-By default, the verifier selects the IDEs recommended by JetBrains. To verify
-against a specific IDE independently of the compilation target, pass
+By default, the verifier includes the development platform and the IDEs
+recommended by JetBrains. To verify against a specific IDE independently of
+the compilation target, pass
 `-PverificationIdePath=/path/to/IDE.app`.
 
 Alternatively, build against a local installation without downloading Gradle:
@@ -60,5 +61,7 @@ Both builds produce a ZIP under `build/distributions/`. Install via
 
 The focused parser checks cover comment markers, case matching, newline formats,
 and source offsets.
-The Gradle test suite additionally runs an IntelliJ Platform fixture to verify
-editor highlighting, refresh after editing, the section tree, and filtering.
+The Gradle test suite additionally runs IntelliJ Platform fixtures to verify
+editor highlighting, refresh after editing, section expansion, project scanning
+and rescanning, filtering, navigation between files, and settings validation and
+application.

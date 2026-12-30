@@ -11,7 +11,7 @@ if [[ ! -x "$jdk_path/bin/javac" && -x "$ide_path/jbr/bin/javac" ]]; then
     jdk_path="$ide_path/jbr"
 fi
 if [[ ! -d "$ide_path/lib" || ! -x "$jdk_path/bin/javac" ]]; then
-    echo "Supply an IntelliJ-based IDE installation and set JAVA_HOME to JDK 25 or newer." >&2
+    echo "Supply an IntelliJ-based IDE installation and set JAVA_HOME to JDK 21 or newer." >&2
     exit 1
 fi
 
@@ -26,9 +26,9 @@ build_dir=$(mktemp -d "$(pwd)/build/local.XXXXXX")
 trap 'rm -rf "$build_dir"' EXIT
 mkdir -p "$build_dir/classes" "$build_dir/test" "$build_dir/comment-anchors/lib"
 
-"$jdk_path/bin/javac" --release 25 -cp "$ide_path/lib/*" -d "$build_dir/classes" \
+"$jdk_path/bin/javac" --release 21 -cp "$ide_path/lib/*" -d "$build_dir/classes" \
     src/main/java/io/github/rakleed/commentanchors/*.java
-"$jdk_path/bin/javac" --release 25 -cp "$build_dir/classes" -d "$build_dir/test" \
+"$jdk_path/bin/javac" --release 21 -cp "$build_dir/classes" -d "$build_dir/test" \
     src/test/java/io/github/rakleed/commentanchors/AnchorParserTest.java
 "$jdk_path/bin/java" -ea -cp "$build_dir/classes:$build_dir/test" io.github.rakleed.commentanchors.AnchorParserTest
 
