@@ -1,6 +1,4 @@
-import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
-import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 
 plugins {
     java
@@ -46,10 +44,6 @@ intellijPlatform {
             if (verificationIdePath.isPresent) local(verificationIdePath) else {
                 current()
                 recommended()
-                latest {
-                    types = listOf(IntelliJPlatformType.WebStorm)
-                    channels = listOf(ProductRelease.Channel.RELEASE)
-                }
             }
         }
     }
