@@ -45,9 +45,9 @@ recommended IDEs:
 ./gradlew verifyPluginProjectConfiguration verifyPluginStructure verifyPlugin
 ```
 
-By default, the verifier includes the development platform and the IDEs
-recommended by JetBrains. To verify against a specific IDE independently of
-the compilation target, pass
+By default, the verifier includes the development platform, the IDEs
+recommended by JetBrains, and the latest stable WebStorm. To verify against a
+specific IDE independently of the compilation target, pass
 `-PverificationIdePath=/path/to/IDE.app`.
 
 Alternatively, build against a local installation without downloading Gradle:
@@ -65,3 +65,9 @@ The Gradle test suite additionally runs IntelliJ Platform fixtures to verify
 editor highlighting, refresh after editing, section expansion, project scanning
 and rescanning, filtering, navigation between files, and settings validation and
 application.
+
+## Continuous integration
+
+GitHub Actions runs the Gradle tests, builds the plugin, and checks its
+configuration, structure, and binary compatibility on every push. The plugin
+ZIP and the test and Plugin Verifier reports are available as workflow artifacts.
