@@ -72,3 +72,8 @@ GitHub Actions runs the dependency-free Java parser tests and validates the
 plugin's compatibility metadata on every push. These checks do not download
 IntelliJ Platform distributions. Run the Gradle platform tests and Plugin
 Verifier locally for integration tests and binary compatibility checks.
+
+## License
+
+Comment Anchors is licensed under the [MIT License](LICENSE). The plugin was
+inspired by [Comment Anchors for VS Code](https://github.com/StarlaneStudios/vscode-comment-anchors).

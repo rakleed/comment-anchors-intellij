@@ -33,6 +33,7 @@ mkdir -p "$build_dir/classes" "$build_dir/test" "$build_dir/comment-anchors/lib"
 "$jdk_path/bin/java" -ea -cp "$build_dir/classes:$build_dir/test" io.github.rakleed.commentanchors.AnchorParserTest
 
 cp -R src/main/resources/. "$build_dir/classes/"
+cp LICENSE "$build_dir/classes/META-INF/LICENSE"
 (cd "$build_dir/classes" && zip -q -r "$build_dir/comment-anchors/lib/comment-anchors.jar" .)
 (cd "$build_dir" && zip -q -r "comment-anchors-$version.zip" comment-anchors)
 mv "$build_dir/comment-anchors-$version.zip" "build/distributions/comment-anchors-$version.zip"

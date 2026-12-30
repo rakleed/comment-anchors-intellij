@@ -30,6 +30,9 @@ java {
 }
 
 tasks.withType<JavaCompile>().configureEach { options.release.set(21) }
+tasks.processResources {
+    from("LICENSE") { into("META-INF") }
+}
 
 intellijPlatform {
     pluginConfiguration {

@@ -5,6 +5,7 @@
     <vendor>rakleed</vendor>
     <description><![CDATA[<p>Comment Anchors helps you find, organize, and revisit important comments in your projects. Highlight customizable tags such as TODO, FIXME, NOTE, and SECTION, then jump directly to them from a dedicated tool window.</p>
     <p>Browse anchors in the current file or across the project, filter by tag, description, or file name, and organize related anchors into nested sections.</p>]]></description>
+    <change-notes><![CDATA[<p>First public release. Includes configurable comment tags, editor highlighting, file and project navigation, filtering, and nested sections.</p>]]></change-notes>
     <idea-version since-build="261"/>
     <depends>com.intellij.modules.platform</depends>
     <extensions defaultExtensionNs="com.intellij">
